@@ -1,0 +1,106 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+enum RoleName {
+  MANAGER
+  SUPPORT
+  USER
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model Role {
+  id    Int      @id @default(autoincrement())
+  name  RoleName @unique
+  users User[]
+  @@map("roles")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  roleId    Int
+  role      Role     @relation(fields: [roleId], references: [id])
+  tickets   Ticket[] @relation("createdTickets")
+  assigned  Ticket[] @relation("assignedTickets")
+  comments  TicketComment[]
+  logs      TicketStatusLog[]
+  createdAt DateTime @default(now())
+
+  @@map("users")
+}
+
+model Ticket {
+  id          Int          @id @default(autoincrement())
+  title       String
+  description String
+  status      TicketStatus @default(OPEN)
+  priority    Priority     @default(MEDIUM)
+
+  createdById Int
+  assignedToId Int?
+
+  createdBy   User @relation("createdTickets", fields: [createdById], references: [id])
+  assignedTo  User? @relation("assignedTickets", fields: [assignedToId], references: [id])
+
+  comments TicketComment[]
+  logs     TicketStatusLog[]
+
+  createdAt DateTime @default(now())
+
+    @@map("tickets")
+}
+
+model TicketComment {
+  id        Int      @id @default(autoincrement())
+  comment   String
+  ticketId  Int
+  userId    Int
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  @@map("ticket_comments")
+}
+
+model TicketStatusLog {
+  id        Int          @id @default(autoincrement())
+  ticketId  Int
+  oldStatus TicketStatus
+  newStatus TicketStatus
+  changedBy Int
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [changedBy], references: [id])
+
+  changedAt DateTime @default(now())
+
+  @@map("ticket_status_logs")
+}
